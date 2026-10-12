@@ -27,6 +27,12 @@ const COPY_LABELS = {
     }
 };
 
+const PAY_OPTIONS = ['Unpaid', 'Prepaid', 'Paid Onsite'];
+// booking.paymentStatus is new — legacy groups only have the prepaid boolean.
+const payStatus = (g) => g?.booking?.paymentStatus ?? (g?.booking?.prepaid ? 'Prepaid' : 'Unpaid');
+const hasGroupDetails = (g) => !!(g?.name?.trim() || g?.contact?.leaderName?.trim() ||
+    g?.contact?.leaderPhone?.trim() || g?.contact?.leaderEmail?.trim() || (g?.counts?.total ?? 0) > 0);
+
 const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave, onDelete, onCancel, onMoveGroup }) => {
     const isCoordinator = currentUser?.role === 'Coordinator';
     const canEdit = isCoordinator || (tour && tour.isTemplate);
@@ -165,7 +171,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             status: 'Scheduled',
             counts: { regular: 0, seniorSoldier: 0, child: 0, group: 0 },
             contact: { leaderName: '', leaderPhone: '', leaderEmail: '', externalGuideName: '', externalGuidePhone: '', externalGuideEmail: '' },
-            booking: { source: '', totalCost: 0, paymentLinkSent: false, prepaid: false, notes: '' },
+            booking: { source: '', totalCost: 0, paymentLinkSent: false, prepaid: false, paymentStatus: 'Unpaid', notes: '' },
             visitDetails: { incidents: '', mediaLinks: [] },
             engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
             postVisit: {
@@ -188,7 +194,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 ...group,
                 counts: { regular: 0, seniorSoldier: 0, child: 0, group: 0, ...(group.counts || {}) },
                 contact: { leaderName: '', leaderPhone: '', leaderEmail: '', externalGuideName: '', externalGuidePhone: '', externalGuideEmail: '', ...(group.contact || {}) },
-                booking: { source: '', totalCost: 0, paymentLinkSent: false, prepaid: false, notes: '', ...(group.booking || {}) },
+                booking: {
+                    source: '', totalCost: 0, paymentLinkSent: false, prepaid: false, notes: '',
+                    ...(group.booking || {}),
+                    paymentStatus: group.booking?.paymentStatus ?? (group.booking?.prepaid ? 'Prepaid' : 'Unpaid')
+                },
                 visitDetails: { incidents: '', mediaLinks: [], ...(group.visitDetails || {}) },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [], ...(group.engagement || {}) },
                 postVisit: {
@@ -203,6 +213,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                     ...(group.postVisit || {})
                 }
             }));
+
+            // Auto titles keep auto-updating; titles that differ from the joined names are manual overrides.
+            const names = sanitizedGroups.map(g => g.name).filter(n => n && n.trim());
+            titleManuallySetRef.current = !tour.isTemplate &&
+                tour.title !== names.join(', ') && tour.title !== names.join(' - ');
 
             setFormData(prev => ({
                 ...prev,
@@ -269,7 +284,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         if ((tour && !tour.isTemplate) || titleManuallySetRef.current) return;
         const allNames = formData.groups.map(g => g.name).filter(n => n && n.trim());
         if (allNames.length > 0) {
-            setFormData(prev => ({ ...prev, title: allNames.join(' - ') }));
+            setFormData(prev => ({ ...prev, title: allNames.join(', ') }));
         }
     }, []);
 
@@ -284,7 +299,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 status: 'Scheduled',
                 counts: { regular: 0, seniorSoldier: 0, child: 0, group: 0 },
                 contact: { leaderName: '', leaderPhone: '', leaderEmail: '', externalGuideName: '', externalGuidePhone: '', externalGuideEmail: '' },
-                booking: { source: '', totalCost: 0, paymentLinkSent: false, prepaid: false },
+                booking: { source: '', totalCost: 0, paymentLinkSent: false, prepaid: false, paymentStatus: 'Unpaid' },
                 visitDetails: { incidents: '', mediaLinks: [] },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
                 postVisit: {
@@ -308,7 +323,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             const update = { ...prev, groups: newGroups };
             if (!titleManuallySetRef.current) {
                 const allNames = newGroups.map(g => g.name).filter(n => n && n.trim());
-                update.title = allNames.join(' - ');
+                update.title = allNames.join(', ');
             }
             return update;
         });
@@ -372,7 +387,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 // Auto-title: compose from all group names (any group change)
                 if (name === 'name' && !titleManuallySetRef.current) {
                     const allNames = newGroups.map(g => g.name).filter(n => n && n.trim());
-                    return { ...prev, groups: newGroups, title: allNames.join(' - ') };
+                    return { ...prev, groups: newGroups, title: allNames.join(', ') };
                 }
                 return { ...prev, groups: newGroups };
             });
@@ -1006,6 +1021,15 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                     <label htmlFor="specialRequests">Special Requests & Sensitivities</label>
                                     <textarea id="specialRequests" name="specialRequests" value={formData.specialRequests} onChange={handleChange} rows="3" placeholder="Note any special requests, sensitivities, or important warnings..." />
                                 </div>
+                                {formData.groups.some(hasGroupDetails) && (
+                                    <div className="payment-summary">
+                                        {formData.groups.map((g, i) => hasGroupDetails(g) && (
+                                            <span key={g._id || i} className={`payment-chip ${payStatus(g).toLowerCase().replace(/\s+/g, '-')}`}>
+                                                {(g.name || '').trim() || `Group ${i + 1}`} — {payStatus(g)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
                                 <div className="form-section primary-group-section">
                                     <div className="flex-between">
                                         <h3>Primary Group</h3>
@@ -1096,10 +1120,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                 )}
                                             </select>
                                         </div>
-                                        <label className="checkbox-label prepaid-inline">
-                                            <input type="checkbox" name="booking.prepaid" checked={formData.groups[0]?.booking?.prepaid || false} onChange={(e) => handleChange(e, 0)} />
-                                            <span>{formData.groups[0]?.booking?.prepaid ? 'Paid' : 'Unpaid'}</span>
-                                        </label>
+                                        <div className="form-group payment-inline">
+                                            <label>Payment</label>
+                                            <select name="booking.paymentStatus" value={payStatus(formData.groups[0])} onChange={(e) => handleChange(e, 0)}>
+                                                {PAY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                            </select>
+                                        </div>
                                     </div>
                                     <div className="external-guide-section">
                                         <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(0)}>
@@ -1230,10 +1256,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                             )}
                                                         </select>
                                                     </div>
-                                                    <label className="checkbox-label prepaid-inline">
-                                                        <input type="checkbox" name="booking.prepaid" checked={group.booking?.prepaid || false} onChange={(e) => handleChange(e, idx)} />
-                                                        <span>{group.booking?.prepaid ? 'Paid' : 'Unpaid'}</span>
-                                                    </label>
+                                                    <div className="form-group payment-inline">
+                                                        <label>Payment</label>
+                                                        <select name="booking.paymentStatus" value={payStatus(group)} onChange={(e) => handleChange(e, idx)}>
+                                                            {PAY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                                        </select>
+                                                    </div>
                                                 </div>
                                                 <div className="external-guide-section">
                                                     <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(idx)}>
@@ -1415,32 +1443,10 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                     <input type="checkbox" name="booking.paymentLinkSent" checked={group.booking.paymentLinkSent} onChange={(e) => handleChange(e, idx)} />
                                                     <span>Payment Link Sent</span>
                                                 </label>
-                                                <label className="checkbox-label">
-                                                    <input type="checkbox" name="booking.prepaid" checked={group.booking.prepaid} onChange={(e) => handleChange(e, idx)} />
-                                                    <span>Prepaid</span>
-                                                </label>
-                                            </div>
-                                            <div className="form-row">
-                                                <div className="form-group">
+                                                <div className="form-group payment-inline">
                                                     <label>Payment Status</label>
-                                                    <select
-                                                        name="postVisit.paymentStatus"
-                                                        value={group.postVisit?.paymentStatus || 'Pending'}
-                                                        onChange={(e) => handleChange(e, idx)}
-                                                    >
-                                                        {configLoaded && configData.paymentStatus?.length > 0 ? (
-                                                            configData.paymentStatus.map(status => (
-                                                                <option key={status.id} value={status.label}>{status.label}</option>
-                                                            ))
-                                                        ) : (
-                                                            <>
-                                                                <option value="Pending">Pending</option>
-                                                                <option value="Paid">Paid</option>
-                                                                <option value="Partial">Partial</option>
-                                                                <option value="Cancelled">Cancelled</option>
-                                                                <option value="Refunded">Refunded</option>
-                                                            </>
-                                                        )}
+                                                    <select name="booking.paymentStatus" value={payStatus(group)} onChange={(e) => handleChange(e, idx)}>
+                                                        {PAY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                                                     </select>
                                                 </div>
                                             </div>

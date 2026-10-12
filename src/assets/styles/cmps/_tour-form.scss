@@ -42,6 +42,42 @@
     }
 }
 
+.payment-inline {
+    align-self: flex-end;
+    padding-bottom: 6px;
+    white-space: nowrap;
+
+    select {
+        min-width: 120px;
+    }
+}
+
+.payment-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+    margin-bottom: $spacing-md;
+
+    .payment-chip {
+        padding: 3px $spacing-sm;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        white-space: nowrap;
+
+        &.unpaid {
+            background-color: rgba($clr-error, 0.1);
+            color: $clr-error;
+        }
+
+        &.prepaid,
+        &.paid-onsite {
+            background-color: rgba($clr-success, 0.12);
+            color: darken($clr-success, 12%);
+        }
+    }
+}
+
 .btn-icon-danger {
     background: none;
     border: none;

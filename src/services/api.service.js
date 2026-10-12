@@ -60,6 +60,10 @@ export const tourService = {
         const res = await api.delete(`/tours/${id}`);
         return res.data;
     },
+    moveGroup: async (sourceId, groupId, payload) => {
+        const res = await api.post(`/tours/${sourceId}/groups/${groupId}/move`, payload);
+        return res.data;
+    },
     getUsers: async () => {
         const res = await api.get('/users');
         return res.data;

@@ -11,6 +11,9 @@ import TourForm from '../TourForm/TourForm';
 import InfoMessageForm from '../InfoMessageForm/InfoMessageForm';
 import configService from '../../services/config.service';
 
+// booking.paymentStatus is new — legacy groups only have the prepaid boolean.
+const payStatus = (g) => g.booking?.paymentStatus ?? (g.booking?.prepaid ? 'Prepaid' : 'Unpaid');
+
 const Calendar = () => {
     const { user: currentUser } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -226,49 +229,19 @@ const Calendar = () => {
         setSubmitError(null);
         try {
             const movedGroup = currentFormData.groups[groupIdx];
-            const remainingGroups = currentFormData.groups.filter((_, i) => i !== groupIdx);
+            const result = await tourService.moveGroup(currentFormData._id, movedGroup._id, {
+                destinationId,
+                date: targetDate,
+                startTime,
+                endTime
+            });
 
-            if (remainingGroups.length === 0) {
-                await tourService.deleteTour(currentFormData._id);
-            } else {
-                const sourceUpdate = {
-                    ...currentFormData,
-                    primaryGuide: currentFormData.primaryGuide === '' ? null : currentFormData.primaryGuide,
-                    groups: remainingGroups,
-                    forceUpdate: true
-                };
-                await tourService.updateTour(currentFormData._id, sourceUpdate);
-            }
-
-            if (destinationId === 'new') {
-                await tourService.createTour({
-                    title: movedGroup.name || currentFormData.title,
-                    date: targetDate,
-                    startTime: startTime || currentFormData.startTime,
-                    endTime: endTime || currentFormData.endTime,
-                    language: currentFormData.language,
-                    color: currentFormData.color,
-                    primaryGuide: currentFormData.primaryGuide === '' ? null : currentFormData.primaryGuide,
-                    customGuideName: currentFormData.customGuideName || '',
-                    isWorkshop: currentFormData.isWorkshop,
-                    isShiur: currentFormData.isShiur,
-                    groups: [movedGroup],
-                    forceCreate: true
-                });
-            } else {
-                const destTour = events
-                    .filter(e => !e.extendedProps?.isInfoMessage)
-                    .map(e => e.extendedProps)
-                    .find(t => t._id === destinationId);
-                if (destTour) {
-                    await tourService.updateTour(destinationId, {
-                        ...destTour,
-                        primaryGuide: destTour.primaryGuide?._id || destTour.primaryGuide || null,
-                        assignedGuides: destTour.assignedGuides?.map(g => g._id || g) || [],
-                        groups: [...destTour.groups, movedGroup],
-                        forceUpdate: true
-                    });
-                }
+            if (result.duplicated) {
+                // Add succeeded but the source copy couldn't be removed —
+                // keep the form open so the coordinator can clean it up.
+                setSubmitError('Group was copied to the new tour, but removing it from this tour failed — please delete the extra copy manually.');
+                loadTours();
+                return;
             }
 
             setIsFormOpen(false);
@@ -328,7 +301,7 @@ const Calendar = () => {
         const allGroupsCancelled = extendedProps.groups?.length > 0 && extendedProps.groups.every(g => g.status === 'Cancelled' || g.status === 'canceled');
 
         const totalGroups = activeGroups.length;
-        const paidCount = activeGroups.filter(g => g.booking?.prepaid).length;
+        const paidCount = activeGroups.filter(g => payStatus(g) !== 'Unpaid').length;
         const paymentStatus = totalGroups === 0
             ? ''
             : paidCount === 0
@@ -476,7 +449,7 @@ const Calendar = () => {
                             const cancelledCount = (tour.groups?.length || 0) - activeGroups.length;
 
                             const totalGroups = activeGroups.length;
-                            const paidCount = activeGroups.filter(g => g.booking?.prepaid).length;
+                            const paidCount = activeGroups.filter(g => payStatus(g) !== 'Unpaid').length;
                             const paymentText = totalGroups === 0
                                 ? ''
                                 : totalGroups === 1
