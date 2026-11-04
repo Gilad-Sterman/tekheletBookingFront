@@ -32,6 +32,9 @@ const PAY_OPTIONS = ['Unpaid', 'Prepaid', 'Paid Onsite'];
 const payStatus = (g) => g?.booking?.paymentStatus ?? (g?.booking?.prepaid ? 'Prepaid' : 'Unpaid');
 const hasGroupDetails = (g) => !!(g?.name?.trim() || g?.contact?.leaderName?.trim() ||
     g?.contact?.leaderPhone?.trim() || g?.contact?.leaderEmail?.trim() || (g?.counts?.total ?? 0) > 0);
+// Workshops bill per 5 participants, but a single leftover person never adds a
+// session (6 = 1 session, 11 = 2). Any workshop with people still pays ≥ 1.
+const workshopSessions = (n) => (n > 0 ? Math.max(1, Math.ceil((n - 1) / 5)) : 0);
 
 const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave, onDelete, onCancel, onMoveGroup }) => {
     const isCoordinator = currentUser?.role === 'Coordinator';
@@ -59,7 +62,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         groupStatus: [],
         languages: [],
         pricing: { basePrices: {}, discountRules: {} },
-        paymentStatus: [],
         dynamicGuides: [],
         bookingSources: [],
         tourSettings: { regularDuration: 60, workshopDuration: 90 },
@@ -71,12 +73,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
     useEffect(() => {
         const loadConfigurations = async () => {
             try {
-                const [groupTypes, groupStatus, languages, pricing, paymentStatus, dynamicGuides, bookingSources, tourSettings, creatorNames] = await Promise.all([
+                const [groupTypes, groupStatus, languages, pricing, dynamicGuides, bookingSources, tourSettings, creatorNames] = await Promise.all([
                     configService.getGroupTypes(),
                     configService.getGroupStatus(),
                     configService.getLanguages(),
                     configService.getPricing(),
-                    configService.getPaymentStatus(),
                     configService.getGuides(),
                     configService.getBookingSources(),
                     configService.getTourSettings(),
@@ -88,7 +89,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                     groupStatus,
                     languages,
                     pricing,
-                    paymentStatus,
                     dynamicGuides,
                     bookingSources,
                     tourSettings,
@@ -113,14 +113,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                         { id: 'english', label: 'English' },
                         { id: 'hebrew', label: 'Hebrew' }
                     ],
-                    pricing: { basePrices: { regular: 40, seniorSoldier: 30, child: 0, workshop: 200 }, discountRules: {} },
-                    paymentStatus: [
-                        { id: 'pending', label: 'Pending' },
-                        { id: 'paid', label: 'Paid' },
-                        { id: 'partial', label: 'Partial' },
-                        { id: 'cancelled', label: 'Cancelled' },
-                        { id: 'refunded', label: 'Refunded' }
-                    ],
+                    pricing: { basePrices: { regular: 50, seniorSoldier: 40, child: 0, workshop: 200 }, discountRules: {} },
                     dynamicGuides: guides,
                     bookingSources: [
                         { id: 'email', label: 'Email' },
@@ -175,7 +168,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             visitDetails: { incidents: '', mediaLinks: [] },
             engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
             postVisit: {
-                paymentStatus: 'Pending',
                 donation: { done: false, amount: 0 },
                 reviewRequested: false,
                 reviewReceived: false,
@@ -202,7 +194,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 visitDetails: { incidents: '', mediaLinks: [], ...(group.visitDetails || {}) },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [], ...(group.engagement || {}) },
                 postVisit: {
-                    paymentStatus: 'Pending',
                     donation: { done: false, amount: 0, ...(group.postVisit?.donation || {}) },
                     reviewRequested: false,
                     reviewReceived: false,
@@ -303,7 +294,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 visitDetails: { incidents: '', mediaLinks: [] },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
                 postVisit: {
-                    paymentStatus: 'Pending',
                     donation: { done: false, amount: 0 },
                     reviewRequested: false,
                     reviewReceived: false,
@@ -369,10 +359,10 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                     const grp = group.counts?.group || 0;
                     const chi = group.counts?.child || 0;
                     const total = reg + sen + grp + chi;
-                    const prices = configData.pricing?.basePrices || { regular: 40, seniorSoldier: 30, group: 36, workshop: 200 };
-                    let autoTotal = reg * (prices.regular || 40) + sen * (prices.seniorSoldier || 30) + grp * (prices.group || 36);
+                    const prices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, group: 36, workshop: 200 };
+                    let autoTotal = reg * (prices.regular || 50) + sen * (prices.seniorSoldier || 40) + grp * (prices.group || 36);
                     if (prev.isWorkshop && total > 0) {
-                        autoTotal += Math.ceil(total / 5) * (prices.workshop || 200);
+                        autoTotal += workshopSessions(total) * (prices.workshop || 200);
                     }
                     group.booking = { ...group.booking, totalCost: autoTotal };
                 }
@@ -429,12 +419,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         const totalParticipants = regular + seniorSoldier + child + groupTickets;
 
         // Get dynamic pricing from config
-        const basePrices = configData.pricing?.basePrices || { regular: 40, seniorSoldier: 30, child: 0, group: 36, workshop: 200 };
+        const basePrices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, child: 0, group: 36, workshop: 200 };
         const discountRules = configData.pricing?.discountRules || {};
 
         // Base prices using dynamic values
-        let regularCost = regular * (basePrices.regular || 40);
-        let seniorCost = seniorSoldier * (basePrices.seniorSoldier || 30);
+        let regularCost = regular * (basePrices.regular || 50);
+        let seniorCost = seniorSoldier * (basePrices.seniorSoldier || 40);
         let childCost = child * (basePrices.child || 0);
         let groupCost = groupTickets * (basePrices.group || 36);
 
@@ -442,7 +432,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         let workshopCost = 0;
         if (formData.isWorkshop && totalParticipants > 0) {
             const workshopPrice = basePrices.workshop || 200;
-            workshopCost = workshopPrice * Math.ceil(totalParticipants / 5);
+            workshopCost = workshopPrice * workshopSessions(totalParticipants);
         }
 
         let subtotal = regularCost + seniorCost + childCost + groupCost + workshopCost;
@@ -1324,11 +1314,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                             <div className="participants-breakdown">
                                                 <div className="breakdown-grid">
                                                     <div className="breakdown-item">
-                                                        <span className="breakdown-label">Adults ({calculation.currency}{configData.pricing?.basePrices?.regular || 40} each)</span>
+                                                        <span className="breakdown-label">Adults ({calculation.currency}{configData.pricing?.basePrices?.regular || 50} each)</span>
                                                         <span className="breakdown-value">{group.counts?.regular || 0}</span>
                                                     </div>
                                                     <div className="breakdown-item">
-                                                        <span className="breakdown-label">Seniors/Soldiers ({calculation.currency}{configData.pricing?.basePrices?.seniorSoldier || 30} each)</span>
+                                                        <span className="breakdown-label">Seniors/Soldiers ({calculation.currency}{configData.pricing?.basePrices?.seniorSoldier || 40} each)</span>
                                                         <span className="breakdown-value">{group.counts?.seniorSoldier || 0}</span>
                                                     </div>
                                                     <div className="breakdown-item">
@@ -1348,13 +1338,13 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                     <div className="calc-breakdown">
                                                         {(group.counts?.regular || 0) > 0 && (
                                                             <div className="calc-line">
-                                                                <span>Adults: {group.counts.regular} × {calculation.currency}{configData.pricing?.basePrices?.regular || 40}</span>
+                                                                <span>Adults: {group.counts.regular} × {calculation.currency}{configData.pricing?.basePrices?.regular || 50}</span>
                                                                 <span>{calculation.currency}{calculation.regularCost}</span>
                                                             </div>
                                                         )}
                                                         {(group.counts?.seniorSoldier || 0) > 0 && (
                                                             <div className="calc-line">
-                                                                <span>Seniors/Soldiers: {group.counts.seniorSoldier} × {calculation.currency}{configData.pricing?.basePrices?.seniorSoldier || 30}</span>
+                                                                <span>Seniors/Soldiers: {group.counts.seniorSoldier} × {calculation.currency}{configData.pricing?.basePrices?.seniorSoldier || 40}</span>
                                                                 <span>{calculation.currency}{calculation.seniorCost}</span>
                                                             </div>
                                                         )}
@@ -1366,7 +1356,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                         )}
                                                         {formData.isWorkshop && totalParticipants > 0 && (
                                                             <div className="calc-line">
-                                                                <span>Workshop: {Math.floor(totalParticipants / 5 + 1)} sessions × {calculation.currency}{configData.pricing?.basePrices?.workshop || 200}</span>
+                                                                <span>Workshop: {workshopSessions(totalParticipants)} sessions × {calculation.currency}{configData.pricing?.basePrices?.workshop || 200}</span>
                                                                 <span>{calculation.currency}{calculation.workshopCost}</span>
                                                             </div>
                                                         )}
