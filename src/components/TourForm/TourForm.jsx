@@ -10,11 +10,11 @@ const COPY_LABELS = {
     en: {
         tour: 'Tour', untitled: 'Untitled Tour', noDate: 'No date set',
         workshopIncluded: 'Workshop included', shiurIncluded: 'Shiur included',
-        group: 'Group', status: 'Status', leader: 'Leader', phone: 'Phone',
+        group: 'Group', status: 'Status', leader: 'Contact Name', phone: 'Phone',
         email: 'Email', extGuide: 'External Guide', guidePhone: 'Guide Phone',
         participants: 'Participants', noneRecorded: 'None recorded',
         regular: 'Regular', seniorSoldier: 'Senior/Soldier', child: 'Child',
-        groupTicket: 'Group (36₪)', total: 'Total', participantsWord: 'participants'
+        groupTicket: 'Group (45₪)', total: 'Total', participantsWord: 'participants'
     },
     he: {
         tour: 'סיור', untitled: 'סיור ללא שם', noDate: 'לא נקבע תאריך',
@@ -23,7 +23,7 @@ const COPY_LABELS = {
         email: 'אימייל', extGuide: 'מדריך חיצוני', guidePhone: 'טלפון מדריך',
         participants: 'משתתפים', noneRecorded: 'לא הוזן',
         regular: 'רגיל', seniorSoldier: 'אזרח ותיק/חייל', child: 'ילד',
-        groupTicket: 'קבוצה (36₪)', total: 'סה"כ', participantsWord: 'משתתפים'
+        groupTicket: 'קבוצה (45₪)', total: 'סה"כ', participantsWord: 'משתתפים'
     }
 };
 
@@ -168,7 +168,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             visitDetails: { incidents: '', mediaLinks: [] },
             engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
             postVisit: {
-                donation: { done: false, amount: 0 },
+                donation: { done: false, amount: 0, currency: 'USD' },
                 reviewRequested: false,
                 reviewReceived: false,
                 reviewText: '',
@@ -194,7 +194,10 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 visitDetails: { incidents: '', mediaLinks: [], ...(group.visitDetails || {}) },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [], ...(group.engagement || {}) },
                 postVisit: {
-                    donation: { done: false, amount: 0, ...(group.postVisit?.donation || {}) },
+                    donation: {
+                        done: false, amount: 0, currency: 'USD',
+                        ...(group.postVisit?.donation || {})
+                    },
                     reviewRequested: false,
                     reviewReceived: false,
                     reviewText: '',
@@ -294,7 +297,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                 visitDetails: { incidents: '', mediaLinks: [] },
                 engagement: { storeVisit: false, tekheletItems: [], otherItems: [] },
                 postVisit: {
-                    donation: { done: false, amount: 0 },
+                    donation: { done: false, amount: 0, currency: 'USD' },
                     reviewRequested: false,
                     reviewReceived: false,
                     reviewText: '',
@@ -359,8 +362,8 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                     const grp = group.counts?.group || 0;
                     const chi = group.counts?.child || 0;
                     const total = reg + sen + grp + chi;
-                    const prices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, group: 36, workshop: 200 };
-                    let autoTotal = reg * (prices.regular || 50) + sen * (prices.seniorSoldier || 40) + grp * (prices.group || 36);
+                    const prices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, group: 45, workshop: 200 };
+                    let autoTotal = reg * (prices.regular || 50) + sen * (prices.seniorSoldier || 40) + grp * (prices.group || 45);
                     if (prev.isWorkshop && total > 0) {
                         autoTotal += workshopSessions(total) * (prices.workshop || 200);
                     }
@@ -419,14 +422,14 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         const totalParticipants = regular + seniorSoldier + child + groupTickets;
 
         // Get dynamic pricing from config
-        const basePrices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, child: 0, group: 36, workshop: 200 };
+        const basePrices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, child: 0, group: 45, workshop: 200 };
         const discountRules = configData.pricing?.discountRules || {};
 
         // Base prices using dynamic values
         let regularCost = regular * (basePrices.regular || 50);
         let seniorCost = seniorSoldier * (basePrices.seniorSoldier || 40);
         let childCost = child * (basePrices.child || 0);
-        let groupCost = groupTickets * (basePrices.group || 36);
+        let groupCost = groupTickets * (basePrices.group || 45);
 
         // Workshop fee calculation using dynamic pricing
         let workshopCost = 0;
@@ -1039,6 +1042,32 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                             )}
                                         </div>
                                     </div>
+                                    <div className="external-guide-section">
+                                        <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(0)}>
+                                            <span className="ext-guide-label"><span>External Tour Guide/Agent <span className="optional-label">(Optional)</span></span><span className="ext-guide-hint">Name, phone &amp; email</span></span>
+                                            <ChevronDown size={14} className={isExtGuideOpen(0) ? 'chevron-open' : ''} />
+                                        </button>
+                                        {isExtGuideOpen(0) && (
+                                            <div className="external-guide-fields">
+                                                <div className="form-row primary-group-row">
+                                                    <div className="form-group primary-form-group">
+                                                        <label>Name</label>
+                                                        <input name="contact.externalGuideName" value={formData.groups[0]?.contact?.externalGuideName || ''} onChange={(e) => handleChange(e, 0)} placeholder="Name" />
+                                                    </div>
+                                                    <div className="form-group primary-form-group">
+                                                        <label>Phone</label>
+                                                        <input name="contact.externalGuidePhone" value={formData.groups[0]?.contact?.externalGuidePhone || ''} onChange={(e) => handleChange(e, 0)} placeholder="Phone" />
+                                                    </div>
+                                                </div>
+                                                <div className="form-row primary-group-row">
+                                                    <div className="form-group primary-form-group">
+                                                        <label>Email</label>
+                                                        <input type="email" name="contact.externalGuideEmail" value={formData.groups[0]?.contact?.externalGuideEmail || ''} onChange={(e) => handleChange(e, 0)} placeholder="Email" />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                     <div className="form-row primary-group-row">
                                         <div className="form-group primary-form-group">
                                             <label>Group Name</label>
@@ -1064,7 +1093,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                     </div>
                                     <div className="form-row primary-group-row">
                                         <div className="form-group primary-form-group">
-                                            <label>Leader Name</label>
+                                            <label>Contact Name</label>
                                             <input name="contact.leaderName" value={formData.groups[0]?.contact?.leaderName || ''} onChange={(e) => handleChange(e, 0)} />
                                         </div>
                                         <div className="form-group primary-form-group">
@@ -1074,7 +1103,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                     </div>
                                     <div className="form-row primary-group-row">
                                         <div className="form-group primary-form-group">
-                                            <label>Leader Phone</label>
+                                            <label>Phone</label>
                                             <input name="contact.leaderPhone" value={formData.groups[0]?.contact?.leaderPhone || ''} onChange={(e) => handleChange(e, 0)} />
                                         </div>
                                         <div className="form-group primary-form-group">
@@ -1084,11 +1113,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                     </div>
                                     <div className="form-row counters primary-group-row">
                                         <div className="form-group primary-form-group">
-                                            <label>Leader Email</label>
+                                            <label>Email</label>
                                             <input type="email" name="contact.leaderEmail" value={formData.groups[0]?.contact?.leaderEmail || ''} onChange={(e) => handleChange(e, 0)} />
                                         </div>
                                         <div className="form-group primary-form-group">
-                                            <label>Group (36₪)</label>
+                                            <label>Group (45₪)</label>
                                             <input type="number" name="counts.group" value={formData.groups[0]?.counts?.group || 0} onChange={(e) => handleChange(e, 0)} min="0" />
                                         </div>
                                     </div>
@@ -1116,32 +1145,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                 {PAY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                                             </select>
                                         </div>
-                                    </div>
-                                    <div className="external-guide-section">
-                                        <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(0)}>
-                                            <span>External Tour Guide <span className="optional-label">(Optional)</span></span>
-                                            <ChevronDown size={14} className={isExtGuideOpen(0) ? 'chevron-open' : ''} />
-                                        </button>
-                                        {isExtGuideOpen(0) && (
-                                            <div className="external-guide-fields">
-                                                <div className="form-row primary-group-row">
-                                                    <div className="form-group primary-form-group">
-                                                        <label>Guide Name</label>
-                                                        <input name="contact.externalGuideName" value={formData.groups[0]?.contact?.externalGuideName || ''} onChange={(e) => handleChange(e, 0)} placeholder="External guide name" />
-                                                    </div>
-                                                    <div className="form-group primary-form-group">
-                                                        <label>Guide Phone</label>
-                                                        <input name="contact.externalGuidePhone" value={formData.groups[0]?.contact?.externalGuidePhone || ''} onChange={(e) => handleChange(e, 0)} placeholder="External guide phone" />
-                                                    </div>
-                                                </div>
-                                                <div className="form-row primary-group-row">
-                                                    <div className="form-group primary-form-group">
-                                                        <label>Guide Email</label>
-                                                        <input type="email" name="contact.externalGuideEmail" value={formData.groups[0]?.contact?.externalGuideEmail || ''} onChange={(e) => handleChange(e, 0)} placeholder="External guide email" />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -1175,6 +1178,32 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                         )}
                                                     </div>
                                                 </header>
+                                                <div className="external-guide-section">
+                                                    <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(idx)}>
+                                                        <span className="ext-guide-label"><span>External Tour Guide/Agent <span className="optional-label">(Optional)</span></span><span className="ext-guide-hint">Name, phone &amp; email</span></span>
+                                                        <ChevronDown size={14} className={isExtGuideOpen(idx) ? 'chevron-open' : ''} />
+                                                    </button>
+                                                    {isExtGuideOpen(idx) && (
+                                                        <div className="external-guide-fields">
+                                                            <div className="form-row">
+                                                                <div className="form-group primary-form-group">
+                                                                    <label>Name</label>
+                                                                    <input name="contact.externalGuideName" value={group.contact.externalGuideName} onChange={(e) => handleChange(e, idx)} placeholder="Name" />
+                                                                </div>
+                                                                <div className="form-group primary-form-group">
+                                                                    <label>Phone</label>
+                                                                    <input name="contact.externalGuidePhone" value={group.contact.externalGuidePhone} onChange={(e) => handleChange(e, idx)} placeholder="Phone" />
+                                                                </div>
+                                                            </div>
+                                                            <div className="form-row">
+                                                                <div className="form-group primary-form-group">
+                                                                    <label>Email</label>
+                                                                    <input type="email" name="contact.externalGuideEmail" value={group.contact.externalGuideEmail} onChange={(e) => handleChange(e, idx)} placeholder="Email" />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
                                                 <div className="form-row">
                                                     <div className="form-group primary-form-group">
                                                         <label>Group Name</label>
@@ -1200,7 +1229,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                 </div>
                                                 <div className="form-row counters">
                                                     <div className="form-group primary-form-group">
-                                                        <label>Leader Name</label>
+                                                        <label>Contact Name</label>
                                                         <input name="contact.leaderName" value={group.contact.leaderName} onChange={(e) => handleChange(e, idx)} />
                                                     </div>
                                                     <div className="form-group primary-form-group">
@@ -1210,7 +1239,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                 </div>
                                                 <div className="form-row">
                                                     <div className="form-group primary-form-group">
-                                                        <label>Leader Phone</label>
+                                                        <label>Phone</label>
                                                         <input name="contact.leaderPhone" value={group.contact.leaderPhone} onChange={(e) => handleChange(e, idx)} />
                                                     </div>
                                                     <div className="form-group primary-form-group">
@@ -1220,11 +1249,11 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                 </div>
                                                 <div className="form-row counters">
                                                     <div className="form-group primary-form-group">
-                                                        <label>Leader Email</label>
+                                                        <label>Email</label>
                                                         <input type="email" name="contact.leaderEmail" value={group.contact.leaderEmail} onChange={(e) => handleChange(e, idx)} />
                                                     </div>
                                                     <div className="form-group primary-form-group">
-                                                        <label>Group (36₪)</label>
+                                                        <label>Group (45₪)</label>
                                                         <input type="number" name="counts.group" value={group.counts.group || 0} onChange={(e) => handleChange(e, idx)} min="0" />
                                                     </div>
                                                 </div>
@@ -1252,32 +1281,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                             {PAY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                                                         </select>
                                                     </div>
-                                                </div>
-                                                <div className="external-guide-section">
-                                                    <button type="button" className="external-guide-toggle" onClick={() => toggleExtGuide(idx)}>
-                                                        <span>External Tour Guide <span className="optional-label">(Optional)</span></span>
-                                                        <ChevronDown size={14} className={isExtGuideOpen(idx) ? 'chevron-open' : ''} />
-                                                    </button>
-                                                    {isExtGuideOpen(idx) && (
-                                                        <div className="external-guide-fields">
-                                                            <div className="form-row">
-                                                                <div className="form-group primary-form-group">
-                                                                    <label>Guide Name</label>
-                                                                    <input name="contact.externalGuideName" value={group.contact.externalGuideName} onChange={(e) => handleChange(e, idx)} placeholder="External guide name" />
-                                                                </div>
-                                                                <div className="form-group primary-form-group">
-                                                                    <label>Guide Phone</label>
-                                                                    <input name="contact.externalGuidePhone" value={group.contact.externalGuidePhone} onChange={(e) => handleChange(e, idx)} placeholder="External guide phone" />
-                                                                </div>
-                                                            </div>
-                                                            <div className="form-row">
-                                                                <div className="form-group primary-form-group">
-                                                                    <label>Guide Email</label>
-                                                                    <input type="email" name="contact.externalGuideEmail" value={group.contact.externalGuideEmail} onChange={(e) => handleChange(e, idx)} placeholder="External guide email" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    )}
                                                 </div>
                                             </div>
                                         );
@@ -1322,7 +1325,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                         <span className="breakdown-value">{group.counts?.seniorSoldier || 0}</span>
                                                     </div>
                                                     <div className="breakdown-item">
-                                                        <span className="breakdown-label">Group ({calculation.currency}{configData.pricing?.basePrices?.group || 36} each)</span>
+                                                        <span className="breakdown-label">Group ({calculation.currency}{configData.pricing?.basePrices?.group || 45} each)</span>
                                                         <span className="breakdown-value">{group.counts?.group || 0}</span>
                                                     </div>
                                                     <div className="breakdown-item total">
@@ -1350,7 +1353,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                         )}
                                                         {(group.counts?.group || 0) > 0 && (
                                                             <div className="calc-line">
-                                                                <span>Group: {group.counts.group} × {calculation.currency}{configData.pricing?.basePrices?.group || 36}</span>
+                                                                <span>Group: {group.counts.group} × {calculation.currency}{configData.pricing?.basePrices?.group || 45}</span>
                                                                 <span>{calculation.currency}{calculation.groupCost}</span>
                                                             </div>
                                                         )}
@@ -1482,15 +1485,30 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
 
                                                 <div className="form-section">
                                                     <h5>Donation</h5>
-                                                    <div className="form-group">
-                                                        <label>Donation Amount ($)</label>
-                                                        <input
-                                                            type="text"
-                                                            name="postVisit.donation.amount"
-                                                            value={group.postVisit?.donation?.amount || ''}
-                                                            onChange={(e) => handleChange(e, idx)}
-                                                            placeholder="e.g. $50, pending, check received..."
-                                                        />
+                                                    <div className="form-row">
+                                                        <div className="form-group">
+                                                            <label>Amount</label>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                min="0"
+                                                                name="postVisit.donation.amount"
+                                                                value={group.postVisit?.donation?.amount || ''}
+                                                                onChange={(e) => handleChange(e, idx)}
+                                                                placeholder="e.g. 50"
+                                                            />
+                                                        </div>
+                                                        <div className="form-group">
+                                                            <label>Currency</label>
+                                                            <select
+                                                                name="postVisit.donation.currency"
+                                                                value={group.postVisit?.donation?.currency || 'USD'}
+                                                                onChange={(e) => handleChange(e, idx)}
+                                                            >
+                                                                <option value="USD">USD ($)</option>
+                                                                <option value="NIS">NIS (₪)</option>
+                                                            </select>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>

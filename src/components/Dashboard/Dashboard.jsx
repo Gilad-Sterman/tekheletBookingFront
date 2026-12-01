@@ -209,7 +209,13 @@ const Dashboard = () => {
                             />
                             <StatCard
                                 title="Total Revenue"
-                                value={`₪${(dashboardData.overview?.totalRevenue || 0).toLocaleString()}`}
+                                value={
+                                    <span>
+                                        ₪{(dashboardData.overview?.totalRevenueNis || 0).toLocaleString()}
+                                        <br />
+                                        <small>${(dashboardData.overview?.totalRevenueUsd || 0).toLocaleString()}</small>
+                                    </span>
+                                }
                                 subtitle={`Avg: ₪${dashboardData.overview?.avgRevenuePerTour || 0} per tour`}
                                 icon={DollarSign}
                                 trend={dashboardData.overview?.revenueTrend}
