@@ -517,9 +517,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             ...formData,
             endTimeOverride,
             primaryGuide: formData.primaryGuide && formData.primaryGuide !== '__other__' ? formData.primaryGuide : null,
-            customGuideName: formData.primaryGuide === '__other__' ? (formData.customGuideName || '') : '',
+            customGuideName: formData.primaryGuide === '__other__' ? (formData.customGuideName || '').trim() : '',
             groups: formData.groups.map(group => ({
                 ...group,
+                contact: Object.fromEntries(
+                    Object.entries(group.contact || {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
+                ),
                 engagement: {
                     ...group.engagement,
                     tekheletItems: typeof group.engagement?.tekheletItems === 'string'
@@ -554,9 +557,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         const dataToSave = {
             ...formData,
             primaryGuide: formData.primaryGuide && formData.primaryGuide !== '__other__' ? formData.primaryGuide : null,
-            customGuideName: formData.primaryGuide === '__other__' ? (formData.customGuideName || '') : '',
+            customGuideName: formData.primaryGuide === '__other__' ? (formData.customGuideName || '').trim() : '',
             groups: formData.groups.map(group => ({
                 ...group,
+                contact: Object.fromEntries(
+                    Object.entries(group.contact || {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
+                ),
                 engagement: {
                     ...group.engagement,
                     tekheletItems: typeof group.engagement?.tekheletItems === 'string'

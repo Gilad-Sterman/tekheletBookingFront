@@ -343,13 +343,15 @@ const Calendar = () => {
 
     const matchesSearch = (extProps) => {
         if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.trim().toLowerCase();
         return (
             extProps.title?.toLowerCase().includes(q) ||
             extProps.groups?.some(g => g.name?.toLowerCase().includes(q)) ||
             extProps.groups?.some(g => g.contact?.leaderName?.toLowerCase().includes(q)) ||
             extProps.primaryGuide?.name?.toLowerCase().includes(q) ||
+            extProps.assignedGuides?.some(g => g?.name?.toLowerCase().includes(q)) ||
             extProps.customGuideName?.toLowerCase().includes(q) ||
+            extProps.groups?.some(g => g.contact?.externalGuideName?.toLowerCase().includes(q)) ||
             extProps.date?.includes(q) ||
             extProps.createdBy?.toLowerCase().includes(q)
         );
