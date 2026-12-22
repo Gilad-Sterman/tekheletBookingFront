@@ -32,9 +32,15 @@ const PAY_OPTIONS = ['Unpaid', 'Prepaid', 'Paid Onsite'];
 const payStatus = (g) => g?.booking?.paymentStatus ?? (g?.booking?.prepaid ? 'Prepaid' : 'Unpaid');
 const hasGroupDetails = (g) => !!(g?.name?.trim() || g?.contact?.leaderName?.trim() ||
     g?.contact?.leaderPhone?.trim() || g?.contact?.leaderEmail?.trim() || (g?.counts?.total ?? 0) > 0);
-// Workshops bill per 5 participants, but a single leftover person never adds a
-// session (6 = 1 session, 11 = 2). Any workshop with people still pays ≥ 1.
-const workshopSessions = (n) => (n > 0 ? Math.max(1, Math.ceil((n - 1) / 5)) : 0);
+// Workshop session-count rule. Parameters come from the pricing config in the DB
+// (discountRules.workshopCalculation) so the business rule can change without a
+// deploy — the defaults below are only offline fallbacks.
+const WS_PARAM_DEFAULTS = { peoplePerSession: 5, freeExtraPeople: 1, minSessions: 1 };
+const workshopSessions = (n, params) => {
+    if (n <= 0) return 0;
+    const { peoplePerSession, freeExtraPeople, minSessions } = { ...WS_PARAM_DEFAULTS, ...params };
+    return Math.max(minSessions, Math.ceil((n - freeExtraPeople) / peoplePerSession));
+};
 
 const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave, onDelete, onCancel, onMoveGroup }) => {
     const isCoordinator = currentUser?.role === 'Coordinator';
@@ -282,7 +288,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         }
     }, []);
 
-    const tabs = ['Visit Details', 'Additional Groups', 'Booking & Payment', 'Post-Tour'];
+    const tabs = ['Visit Details', 'Groups', 'Booking & Payment', 'Post-Tour'];
 
     const addGroup = () => {
         setFormData(prev => ({
@@ -365,7 +371,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                     const prices = configData.pricing?.basePrices || { regular: 50, seniorSoldier: 40, group: 45, workshop: 200 };
                     let autoTotal = reg * (prices.regular || 50) + sen * (prices.seniorSoldier || 40) + grp * (prices.group || 45);
                     if (prev.isWorkshop && total > 0) {
-                        autoTotal += workshopSessions(total) * (prices.workshop || 200);
+                        autoTotal += workshopSessions(total, configData.pricing?.discountRules?.workshopCalculation) * (prices.workshop || 200);
                     }
                     group.booking = { ...group.booking, totalCost: autoTotal };
                 }
@@ -435,7 +441,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
         let workshopCost = 0;
         if (formData.isWorkshop && totalParticipants > 0) {
             const workshopPrice = basePrices.workshop || 200;
-            workshopCost = workshopPrice * workshopSessions(totalParticipants);
+            workshopCost = workshopPrice * workshopSessions(totalParticipants, discountRules.workshopCalculation);
         }
 
         let subtotal = regularCost + seniorCost + childCost + groupCost + workshopCost;
@@ -623,7 +629,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
     const restoreDraft = () => {
         if (pendingDraft) {
             setFormData(pendingDraft.formData);
-            setActiveTab(pendingDraft.activeTab || 'Visit Details');
+            setActiveTab(tabs.includes(pendingDraft.activeTab) ? pendingDraft.activeTab : 'Visit Details');
             setIsDirty(true);
         }
         setShowDraftBanner(false);
@@ -985,11 +991,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                         <span>Shiur Included</span>
                                     </label>
                                 </div>
-                                <div className="form-group primary-form-group">
-                                    <label htmlFor="color">Calendar Color</label>
-                                    <input id="color" type="color" name="color" value={formData.color} onChange={handleChange} />
-                                </div>
-
                                 <div className="form-section">
                                     <h3>Additional Guides</h3>
                                     {!formData.primaryGuide ? (
@@ -1020,6 +1021,12 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                     <label htmlFor="specialRequests">Special Requests & Sensitivities</label>
                                     <textarea id="specialRequests" name="specialRequests" value={formData.specialRequests} onChange={handleChange} rows="3" placeholder="Note any special requests, sensitivities, or important warnings..." />
                                 </div>
+                                <button type="button" className="helper-text groups-moved-hint" onClick={() => { setActiveTab('Groups'); scrollModalToTop(); }}>Groups are managed in the <strong>Groups</strong> tab →</button>
+                            </div>
+                        )}
+
+                        {activeTab === 'Groups' && (
+                            <div className="tab-content">
                                 {formData.groups.some(hasGroupDetails) && (
                                     <div className="payment-summary">
                                         {formData.groups.map((g, i) => hasGroupDetails(g) && (
@@ -1153,11 +1160,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        )}
-
-                        {activeTab === 'Additional Groups' && (
-                            <div className="tab-content">
                                 {formData.groups.length <= 1 && (
                                     <p className="helper-text no-additional-groups">No additional groups yet. Click "+ Add Another Group" to add more groups to this tour.</p>
                                 )}
@@ -1365,7 +1367,7 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
                                                         )}
                                                         {formData.isWorkshop && totalParticipants > 0 && (
                                                             <div className="calc-line">
-                                                                <span>Workshop: {workshopSessions(totalParticipants)} sessions × {calculation.currency}{configData.pricing?.basePrices?.workshop || 200}</span>
+                                                                <span>Workshop: {workshopSessions(totalParticipants, configData.pricing?.discountRules?.workshopCalculation)} sessions × {calculation.currency}{configData.pricing?.basePrices?.workshop || 200}</span>
                                                                 <span>{calculation.currency}{calculation.workshopCost}</span>
                                                             </div>
                                                         )}
