@@ -348,6 +348,11 @@
                 text-overflow: ellipsis;
             }
 
+            &.partial-cancelled {
+                background-color: #fee2e2;
+                color: #dc2626;
+            }
+
             &.people {
                 &.paid {
                     background-color: #22c55e;

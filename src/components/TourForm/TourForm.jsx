@@ -10,7 +10,7 @@ const COPY_LABELS = {
     en: {
         tour: 'Tour', untitled: 'Untitled Tour', noDate: 'No date set',
         workshopIncluded: 'Workshop included', shiurIncluded: 'Shiur included',
-        group: 'Group', status: 'Status', leader: 'Contact Name', phone: 'Phone',
+        group: 'Group', leader: 'Contact Name', phone: 'Phone',
         email: 'Email', extGuide: 'External Guide', guidePhone: 'Guide Phone',
         participants: 'Participants', noneRecorded: 'None recorded',
         regular: 'Regular', seniorSoldier: 'Senior/Soldier', child: 'Child',
@@ -19,7 +19,7 @@ const COPY_LABELS = {
     he: {
         tour: 'סיור', untitled: 'סיור ללא שם', noDate: 'לא נקבע תאריך',
         workshopIncluded: 'כולל סדנה', shiurIncluded: 'כולל שיעור',
-        group: 'קבוצה', status: 'סטטוס', leader: 'איש קשר', phone: 'טלפון',
+        group: 'קבוצה', leader: 'איש קשר', phone: 'טלפון',
         email: 'אימייל', extGuide: 'מדריך חיצוני', guidePhone: 'טלפון מדריך',
         participants: 'משתתפים', noneRecorded: 'לא הוזן',
         regular: 'רגיל', seniorSoldier: 'אזרח ותיק/חייל', child: 'ילד',
@@ -739,7 +739,6 @@ const TourForm = ({ tour, guides = [], currentUser, error, allTours = [], onSave
             programLine(L),
             '',
             `${L.group}: ${group.name || `${L.group} ${idx + 1}`}`,
-            group.status ? `${L.status}: ${group.status}` : null,
             contact.leaderName ? `${L.leader}: ${contact.leaderName}` : null,
             contact.leaderPhone ? `${L.phone}: ${contact.leaderPhone}` : null,
             contact.leaderEmail ? `${L.email}: ${contact.leaderEmail}` : null,

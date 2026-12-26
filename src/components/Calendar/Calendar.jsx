@@ -299,6 +299,7 @@ const Calendar = () => {
         const timeRange = startTime && endTime ? `${startTime}-${endTime}` : '';
 
         const allGroupsCancelled = extendedProps.groups?.length > 0 && extendedProps.groups.every(g => g.status === 'Cancelled' || g.status === 'canceled');
+        const cancelledCount = (extendedProps.groups || []).filter(g => g.status === 'Cancelled' || g.status === 'canceled').length;
 
         const totalGroups = activeGroups.length;
         const paidCount = activeGroups.filter(g => payStatus(g) !== 'Unpaid').length;
@@ -319,6 +320,9 @@ const Calendar = () => {
                 <div className="event-meta">
                     {allGroupsCancelled && (
                         <span className="event-info-pill danger" style={{ backgroundColor: '#fee2e2', color: '#dc2626' }}>CANCELLED</span>
+                    )}
+                    {cancelledCount > 0 && !allGroupsCancelled && (
+                        <span className="event-info-pill partial-cancelled" title={`${cancelledCount} group${cancelledCount > 1 ? 's' : ''} cancelled`}>✕{cancelledCount}</span>
                     )}
                     {extendedProps.isWorkshop && (
                         <span className="event-info-pill workshop">WS</span>
