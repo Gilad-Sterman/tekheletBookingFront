@@ -34,8 +34,15 @@ const MailSettings = ({ highlightConnected }) => {
         }
     };
 
-    const handleConnect = () => {
-        window.location.href = mailService.getConnectUrl();
+    const handleConnect = async () => {
+        setActionLoading(true);
+        setError(null);
+        try {
+            window.location.href = await mailService.getConnectUrl();
+        } catch {
+            setError('Could not start mailbox connection.');
+            setActionLoading(false);
+        }
     };
 
     const handleDisconnect = async () => {

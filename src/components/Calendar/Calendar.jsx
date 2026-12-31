@@ -261,6 +261,7 @@ const Calendar = () => {
             console.error('Failed to disconnect:', err);
         }
     };
+
     const renderEventContent = (eventInfo) => {
         const { extendedProps } = eventInfo.event;
 

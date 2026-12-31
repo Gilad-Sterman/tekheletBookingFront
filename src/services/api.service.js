@@ -72,6 +72,11 @@ export const tourService = {
         const res = await api.post('/auth/disconnect');
         return res.data;
     },
+    // Fetches a signed single-use Google consent URL — navigate there directly
+    getCalendarConnectUrl: async () => {
+        const res = await api.post('/auth/google/connect-url');
+        return res.data.url;
+    },
     getMe: async () => {
         const res = await api.get('/auth/me');
         return res.data;
@@ -111,8 +116,11 @@ export const mailService = {
         const res = await api.post('/mail/sweep');
         return res.data;
     },
-    // Starts the OAuth flow — full-page redirect, not an API call
-    getConnectUrl: () => '/api/auth/microsoft'
+    // Fetches a signed single-use Microsoft consent URL — navigate there directly
+    getConnectUrl: async () => {
+        const res = await api.post('/auth/microsoft/connect-url');
+        return res.data.url;
+    }
 };
 
 export default api;
